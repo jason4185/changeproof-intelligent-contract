@@ -1,0 +1,35 @@
+# Environment and secrets
+.env
+.env.*
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Coverage and build output
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+build/
+dist/
+artifacts/
+
+# Logs and temporary files
+logs/
+*.log
+tmp/
+temp/
+*.tmp
+*.swp
+*.swo
+
+# Operating system and editor metadata
+.DS_Store
+.idea/
+.vscode/

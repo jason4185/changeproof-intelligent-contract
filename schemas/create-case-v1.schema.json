@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://changeproof.example/schemas/create-case-v1.schema.json",
+  "title": "ChangeProof v1 create_case input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "title",
+    "subject",
+    "change_claim",
+    "before",
+    "after"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "subject": { "type": "string", "minLength": 1, "maxLength": 800 },
+    "change_claim": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "before": { "$ref": "#/$defs/snapshot" },
+    "after": { "$ref": "#/$defs/snapshot" }
+  },
+  "$defs": {
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "source_url"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "source_url": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 2048,
+          "pattern": "^https://[^\\s?#]+/[^\\s?#]*\\.(json|jsonld|xml|txt|md)$"
+        }
+      }
+    }
+  },
+  "description": "Runtime additionally enforces UTF-8 byte limits, duplicate-key rejection, strict public-host URL security, decoded path normalization, normalized BEFORE/AFTER URL inequality, and control-character rules."
+}

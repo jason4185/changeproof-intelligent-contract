@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://changeproof.example/schemas/semantic-output-v1.schema.json",
+  "title": "ChangeProof v1 semantic model output",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status"],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["CHANGED", "NOT_CHANGED", "UNRESOLVED"]
+    }
+  },
+  "description": "Runtime additionally enforces strict UTF-8 JSON parsing, duplicate-key rejection, a 256-byte output bound, exact status string typing, and no nested or extra fields."
+}

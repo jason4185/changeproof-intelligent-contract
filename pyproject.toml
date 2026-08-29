@@ -1,0 +1,18 @@
+[project]
+name = "changeproof-intelligent-contract"
+version = "1.0.0"
+description = "ChangeProof v1 GenLayer Intelligent Contract."
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "cloudpickle==3.1.1",
+    "genlayer-test==0.29.2",
+    "genvm-linter==0.11.0",
+    "jsonschema[format]>=4.18,<5",
+    "pytest>=8,<9",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

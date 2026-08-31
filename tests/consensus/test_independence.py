@@ -29,6 +29,27 @@ def install_finalized_mocks(direct_vm, before="Withdrawal fee: 1%", after="Withd
     mock_semantic(direct_vm, status)
 
 
+def prepare_retryable(changeproof, direct_vm, direct_alice):
+    direct_vm.sender = direct_alice
+    case_id = changeproof.create_case(json.dumps({
+        "schema_version": "1.0",
+        "title": "Fee",
+        "subject": "Fee",
+        "change_claim": "The fee changed from 1% to 2%.",
+        "before": {"label": "before", "source_url": BEFORE_URL},
+        "after": {"label": "after", "source_url": AFTER_URL},
+    }))
+    mock_status(direct_vm, 503, BEFORE_URL)
+    mock_web(direct_vm, AFTER_URL, "Withdrawal fee: 2%")
+    changeproof.evaluate(case_id)
+    for _ in (1, 2):
+        direct_vm.clear_mocks()
+        mock_status(direct_vm, 503, BEFORE_URL)
+        mock_web(direct_vm, AFTER_URL, "Withdrawal fee: 2%")
+        changeproof.retry_evaluation(case_id)
+    return case_id
+
+
 def test_validator_refetches_both_snapshots_and_reruns_semantic_evaluation(
     changeproof, direct_vm, direct_alice
 ):
@@ -141,3 +162,30 @@ def test_retry_proposal_has_no_semantic_status_and_rejects_injected_status(
     mock_status(direct_vm, 503, BEFORE_URL)
     mock_web(direct_vm, AFTER_URL, "Withdrawal fee: 2%")
     assert direct_vm.run_validator(leader_result=tampered) is False
+
+
+def test_final_retry_transient_terminalizes_and_validator_reconstructs_it(
+    changeproof, direct_vm, direct_alice
+):
+    case_id = prepare_retryable(changeproof, direct_vm, direct_alice)
+    direct_vm.clear_mocks()
+    mock_status(direct_vm, 503, BEFORE_URL)
+    mock_web(direct_vm, AFTER_URL, "Withdrawal fee: 2%")
+    changeproof.retry_evaluation(case_id)
+    leader = copy.deepcopy(direct_vm._captured_validators[-1][0])
+    assert leader["state"] == "FINALIZED"
+    assert leader["status"] == "UNRESOLVED" and leader["retry_count"] == 3
+    assert leader["source_observations"][0]["status_class"] == "TRANSIENT"
+
+    direct_vm.clear_mocks()
+    mock_status(direct_vm, 503, BEFORE_URL)
+    mock_web(direct_vm, AFTER_URL, "Withdrawal fee: 2%")
+    assert direct_vm.run_validator(leader_result=leader) is True
+
+    tampered_state = copy.deepcopy(leader)
+    tampered_state["state"] = "RETRYABLE_FAILURE"
+    assert direct_vm.run_validator(leader_result=tampered_state) is False
+
+    tampered_status = copy.deepcopy(leader)
+    tampered_status["status"] = "CHANGED"
+    assert direct_vm.run_validator(leader_result=tampered_status) is False

@@ -503,9 +503,10 @@ def _proposal(case, case_id, retry_count, finalized_at):
         "source_observations": observations,
         "observation_digest": observation_digest,
     }
-    if before["status_class"] == "TRANSIENT" or after["status_class"] == "TRANSIENT":
+    transient = before["status_class"] == "TRANSIENT" or after["status_class"] == "TRANSIENT"
+    if transient and retry_count < MAX_RETRIES:
         return common
-    if not before["available"] or not after["available"]:
+    if transient or not before["available"] or not after["available"]:
         status = UNRESOLVED
     else:
         # Content is fetched locally in each nondeterministic execution and is intentionally not stored in observations.

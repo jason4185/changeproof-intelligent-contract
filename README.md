@@ -113,7 +113,7 @@ flowchart LR
     D --> C
 ```
 
-READY is represented by the absence of an evaluation record. A terminally unavailable source produces a deterministic finalized `UNRESOLVED` result without a semantic model call. A transient response or provider/network exception produces `RETRYABLE_FAILURE` and no semantic status. Retry is allowed only from that state and is limited to three retries. A fourth retry, a second evaluation, and all calls after finalization are rejected.
+READY is represented by the absence of an evaluation record. A terminally unavailable source produces a deterministic finalized `UNRESOLVED` result without a semantic model call. A transient response or provider/network exception produces `RETRYABLE_FAILURE` and no semantic status while retry budget remains. Up to three retries are permitted. If the final permitted retry still encounters a transient failure, the case deterministically finalizes as `UNRESOLVED` with the truthful transient observations instead of remaining indefinitely retryable. There is no reachable `RETRYABLE_FAILURE` state at `retry_count` 3; a fourth retry, a second evaluation, and all calls after finalization are rejected.
 
 ## Storage and Integrity
 
@@ -164,7 +164,7 @@ Other contracts, governance tools, monitoring agents, policy systems, and compli
 
 For the package metadata sources shown above, the declared transition from React `19.1.0` to `19.1.1` is evaluated as `CHANGED` when both records establish that exact version transition.
 
-For the same claim with BEFORE `19.1.0` and AFTER still `19.1.0`, the result is `NOT_CHANGED`. If one or both records are terminally unavailable, the deterministic result is `UNRESOLVED`; if a source is transiently unavailable, the attempt is retryable instead.
+For the same claim with BEFORE `19.1.0` and AFTER still `19.1.0`, the result is `NOT_CHANGED`. If one or both records are terminally unavailable, the deterministic result is `UNRESOLVED`. A transient source failure is retryable while retry budget remains; on the final permitted retry, it finalizes as `UNRESOLVED` instead.
 
 ## Deployment
 

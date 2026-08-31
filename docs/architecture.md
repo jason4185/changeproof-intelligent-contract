@@ -25,7 +25,7 @@ Each attempt independently calls `gl.nondet.web.get` once for each normalized UR
 
 The observation contains exactly `snapshot`, `snapshot_index`, `url`, `status_class`, `available`, `media_accepted`, `redirect_blocked`, and `content_digest`. The content digest is over normalized text in the `ChangeProof/v1/source-content` domain. Text itself remains local to the attempt and is never finalized into storage.
 
-Transient statuses are 408, 425, 429, 5xx, and provider/network exceptions. One transient observation makes the complete attempt `RETRYABLE_FAILURE`. Redirects, 404, other terminal HTTP statuses, rejected media, non-byte bodies, oversized bodies, invalid UTF-8, invalid text, empty text, and oversized normalized text are terminally unavailable. If either side is terminally unavailable and neither is transient, the deterministic result is `UNRESOLVED` and no semantic model call is made.
+Transient statuses are 408, 425, 429, 5xx, and provider/network exceptions. One transient observation makes the complete attempt `RETRYABLE_FAILURE` while retry budget remains. On the final permitted retry, a transient observation instead produces a finalized `UNRESOLVED` result without a semantic model call. Redirects, 404, other terminal HTTP statuses, rejected media, non-byte bodies, oversized bodies, invalid UTF-8, invalid text, empty text, and oversized normalized text are terminally unavailable. If either side is terminally unavailable and neither is transient, the deterministic result is `UNRESOLVED` and no semantic model call is made.
 
 Accepted media is `text/plain`, `text/markdown`, `application/json`, `application/ld+json`, `application/xml`, `text/xml`, or an application media type ending in `+json` or `+xml`. Images, SVG, PDF, HTML, and arbitrary binary media are rejected.
 
@@ -45,7 +45,7 @@ The proposal has one of two exact shapes. A retry proposal has the schema versio
 
 ## Retry and finality
 
-New cases have derived `READY` state represented by no evaluation record. `evaluate` is creator-only and may run only from READY. It stores either a retryable record with retry count 0 or a finalized record. `retry_evaluation` is creator-only, works only from retryable state, increments the count before the attempt, and allows counts 1 through 3. A fourth retry and all calls after finalization are rejected before consensus execution. Finalized records are not overwritten.
+New cases have derived `READY` state represented by no evaluation record. `evaluate` is creator-only and may run only from READY. It stores either a retryable record with retry count 0 or a finalized record. `retry_evaluation` is creator-only, works only from retryable state, increments the count before the attempt, and allows counts 1 through 3. Counts 0, 1, and 2 may remain retryable after a transient attempt; count 3 always produces a finalized record, with persistent transient failure finalized as `UNRESOLVED`. Therefore no reachable state has `state == RETRYABLE_FAILURE` and `retry_count >= MAX_RETRIES`. A fourth retry and all calls after finalization are rejected before consensus execution. Finalized records are not overwritten.
 
 ## Digests
 

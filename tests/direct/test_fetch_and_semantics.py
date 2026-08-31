@@ -1,8 +1,16 @@
+import hashlib
 import json
 
 import pytest
 
 from conftest import AFTER_URL, BEFORE_URL, mock_pair, mock_semantic, mock_status
+
+
+def expected_digest(domain, value):
+    material = ("ChangeProof/v1/" + domain + ":" + json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )).encode("utf-8")
+    return hashlib.sha256(material).hexdigest()
 
 
 def test_changed_status(changeproof, created_case, direct_vm):
@@ -101,15 +109,96 @@ def test_retry_count_and_fourth_retry_boundary(changeproof, created_case, direct
     from conftest import mock_web
     mock_web(direct_vm, AFTER_URL, "Withdrawal fee: 2%")
     changeproof.evaluate(created_case)
-    assert changeproof.get_evaluation(created_case)["retry_count"] == 0
-    for count in (1, 2, 3):
+    result = changeproof.get_evaluation(created_case)
+    assert result["state"] == "RETRYABLE_FAILURE" and result["retry_count"] == 0
+    assert "status" not in result
+    for count in (1, 2):
         direct_vm.clear_mocks()
         mock_status(direct_vm, 503, BEFORE_URL)
         mock_web(direct_vm, AFTER_URL, "Withdrawal fee: 2%")
         changeproof.retry_evaluation(created_case)
-        assert changeproof.get_evaluation(created_case)["retry_count"] == count
-    with direct_vm.expect_revert("maximum retries"):
+        result = changeproof.get_evaluation(created_case)
+        assert result["state"] == "RETRYABLE_FAILURE" and result["retry_count"] == count
+        assert "status" not in result
+    direct_vm.clear_mocks()
+    mock_status(direct_vm, 503, BEFORE_URL)
+    mock_web(direct_vm, AFTER_URL, "Withdrawal fee: 2%")
+    changeproof.retry_evaluation(created_case)
+    result = changeproof.get_evaluation(created_case)
+    assert result["state"] == "FINALIZED"
+    assert result["status"] == "UNRESOLVED" and result["retry_count"] == 3
+    assert result["source_observations"][0]["status_class"] == "TRANSIENT"
+    assert result["source_observations"][0]["available"] is False
+    assert result["source_observations"][0]["content_digest"] == ""
+    assert all(len(result[field]) == 64 for field in ("observation_digest", "evaluation_digest", "result_digest"))
+    assert type(result["finalized_at"]) is int
+    assert result["observation_digest"] == expected_digest("source-observations", result["source_observations"])
+    final_without_digests = {
+        "schema_version": result["schema_version"],
+        "case_id": result["case_id"],
+        "state": result["state"],
+        "retry_count": result["retry_count"],
+        "case_digest": result["case_digest"],
+        "source_observations": result["source_observations"],
+        "observation_digest": result["observation_digest"],
+        "status": result["status"],
+        "finalized_at": result["finalized_at"],
+    }
+    assert result["evaluation_digest"] == expected_digest("change-evaluation", final_without_digests)
+    case = changeproof.get_case(created_case)
+    assert result["result_digest"] == expected_digest("final-result", {
+        "case": {key: case[key] for key in ("schema_version", "title", "subject", "change_claim", "before", "after")},
+        "case_id": result["case_id"],
+        "case_digest": result["case_digest"],
+        "source_observations": result["source_observations"],
+        "observation_digest": result["observation_digest"],
+        "status": result["status"],
+    })
+    with direct_vm.expect_revert("case is finalized"):
         changeproof.retry_evaluation(created_case)
+    with direct_vm.expect_revert("use retry_evaluation"):
+        changeproof.evaluate(created_case)
+
+
+def test_final_retry_semantic_success_is_finalized(changeproof, created_case, direct_vm):
+    from conftest import mock_web
+    mock_status(direct_vm, 503, BEFORE_URL)
+    mock_web(direct_vm, AFTER_URL, "Withdrawal fee: 2%")
+    changeproof.evaluate(created_case)
+    for _ in (1, 2):
+        direct_vm.clear_mocks()
+        mock_status(direct_vm, 503, BEFORE_URL)
+        mock_web(direct_vm, AFTER_URL, "Withdrawal fee: 2%")
+        changeproof.retry_evaluation(created_case)
+    direct_vm.clear_mocks()
+    mock_web(direct_vm, BEFORE_URL, "Withdrawal fee: 1%")
+    mock_web(direct_vm, AFTER_URL, "Withdrawal fee: 2%")
+    mock_semantic(direct_vm, "CHANGED")
+    changeproof.retry_evaluation(created_case)
+    result = changeproof.get_evaluation(created_case)
+    assert result["state"] == "FINALIZED"
+    assert result["status"] == "CHANGED" and result["retry_count"] == 3
+
+
+def test_final_retry_terminal_unavailable_is_finalized_unresolved(changeproof, created_case, direct_vm):
+    from conftest import mock_web
+    mock_status(direct_vm, 503, BEFORE_URL)
+    mock_web(direct_vm, AFTER_URL, "Withdrawal fee: 2%")
+    changeproof.evaluate(created_case)
+    for _ in (1, 2):
+        direct_vm.clear_mocks()
+        mock_status(direct_vm, 503, BEFORE_URL)
+        mock_web(direct_vm, AFTER_URL, "Withdrawal fee: 2%")
+        changeproof.retry_evaluation(created_case)
+    direct_vm.clear_mocks()
+    mock_status(direct_vm, 404, BEFORE_URL)
+    mock_web(direct_vm, AFTER_URL, "Withdrawal fee: 2%")
+    direct_vm.mock_llm(r"ChangeProof v1 semantic evaluator", "not-json")
+    changeproof.retry_evaluation(created_case)
+    result = changeproof.get_evaluation(created_case)
+    assert result["state"] == "FINALIZED"
+    assert result["status"] == "UNRESOLVED" and result["retry_count"] == 3
+    assert result["source_observations"][0]["status_class"] == "NOT_FOUND"
 
 
 def test_ready_and_finalized_retry_lifecycle(changeproof, created_case, direct_vm):

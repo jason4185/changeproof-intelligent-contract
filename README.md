@@ -170,7 +170,7 @@ For the same claim with BEFORE `19.1.0` and AFTER still `19.1.0`, the result is 
 
 Bradbury testnet deployment:
 
-[View ChangeProof on GenExplorer](https://explorer-bradbury.genlayer.com/address/0xC91881506Bba06b1560381d88B827c0027303d45)
+[View ChangeProof on GenExplorer](https://explorer-bradbury.genlayer.com/address/0xb4634e3433D9FB85B72ccfAD2C93a779555F5f6e)
 
 ## Testing and Validation
 
